@@ -55,7 +55,7 @@ interface BootStatus {
   detail?: string
 }
 
-const CLIENT_FALLBACK_VERSION = '0.14.3'
+const CLIENT_FALLBACK_VERSION = '0.15.2'
 const LAUNCH_PHASES = ['profile', 'security', 'account', 'client', 'prepare', 'download', 'loader', 'java', 'assets', 'natives', 'launch'] as const
 
 function launchPhaseLabel(phase?: string): string {
@@ -324,7 +324,7 @@ function App() {
   const [instances, setInstances] = useState<Instance[]>([])
   const [selectedId, setSelectedId] = useState<string>()
   const [settings, setSettings] = useState<SettingsData | null>(null)
-  const [version, setVersion] = useState('1.12.22')
+  const [version, setVersion] = useState('1.12.24')
   const [clientVersion, setClientVersion] = useState(CLIENT_FALLBACK_VERSION)
   const [booting, setBooting] = useState(true)
   const [bootError, setBootError] = useState<string>()
@@ -445,7 +445,7 @@ function App() {
     const dispose = window.mega.launchEvents.onProgress((event) => {
       queuedLaunchProgress.current = event
       if (progressTimer.current !== null) return
-      const interval = document.hidden ? 400 : 110
+      const interval = document.hidden ? 500 : 220
       const delay = Math.max(0, interval - (Date.now() - progressLastAppliedAt.current))
       progressTimer.current = window.setTimeout(applyQueued, delay)
     })
@@ -694,7 +694,7 @@ function StartupView({ status, elapsed, error, onRetry, onClose }: {
       <Titlebar status={error ? 'Needs attention' : 'Starting'} />
       <main className="startup-workspace">
         <section className={`startup-card ${error ? 'has-error' : ''}`}>
-          <div className="startup-art" aria-hidden="true"><PixelScene align="xMax" /><img src="./logo.png" alt="" /></div>
+          <div className="startup-art" aria-hidden="true"><img src="./logo.png" alt="" /></div>
           <div className="startup-panel">
           {error ? (
             <>
@@ -776,7 +776,7 @@ export function SplashWindow() {
     value: 8,
     message: 'Starting MegaClient',
     detail: 'Preparing the secure launcher',
-    launcherVersion: '1.12.22',
+    launcherVersion: '1.12.24',
     clientVersion: CLIENT_FALLBACK_VERSION
   })
   const [visualProgress, setVisualProgress] = useState(8)
@@ -818,7 +818,6 @@ export function SplashWindow() {
 
   return (
     <div className={`splash compact-splash separate-splash ${leaving ? 'is-leaving' : ''}`}>
-      <PixelScene className="splash-scene" />
       <section className="splash-surface">
         <div className="splash-mark"><img src="./logo-mark.png" alt="" /></div>
         <div className="splash-copy">
@@ -838,7 +837,6 @@ function LoginScreen({ version, loading, onLogin }: { version: string; loading: 
       <Titlebar />
       <section className="login-card">
         <div className="login-art" aria-hidden="true">
-          <PixelScene align="xMax" />
           <img src="./logo.png" alt="" />
         </div>
         <div className="login-panel">
@@ -1439,6 +1437,8 @@ function CreateInstanceModal({ settings, onClose, onCreated, notify }: any) {
 function BrowseView({ selected, onChanged, notify }: { selected?: Instance; onChanged: () => Promise<void>; notify: (message: string, kind?: ToastKind) => void }) {
   const [type, setType] = useState<'mod' | 'modpack' | 'resourcepack' | 'shader'>('mod')
   const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<'relevance' | 'downloads' | 'updated' | 'follows'>('relevance')
+  const [category, setCategory] = useState('')
   const deferredQuery = useDeferredValue(query)
   const [results, setResults] = useState<SearchHit[]>([])
   const [loading, setLoading] = useState(false)
@@ -1458,7 +1458,7 @@ function BrowseView({ selected, onChanged, notify }: { selected?: Instance; onCh
     const current = ++requestId.current
     const timer = window.setTimeout(() => {
       setLoading(true)
-      void window.mega.mods.search({ query: deferredQuery, type, instanceId: selected?.id, offset: (page - 1) * pageSize })
+      void window.mega.mods.search({ query: deferredQuery, type, instanceId: selected?.id, offset: (page - 1) * pageSize, sort, category: type === 'mod' ? category : '' })
         .then((data) => {
           if (current !== requestId.current) return
           setResults(data.hits)
@@ -1468,7 +1468,7 @@ function BrowseView({ selected, onChanged, notify }: { selected?: Instance; onCh
         .finally(() => { if (current === requestId.current) setLoading(false) })
     }, 180)
     return () => window.clearTimeout(timer)
-  }, [deferredQuery, type, selected?.id, page, notify])
+  }, [deferredQuery, type, selected?.id, page, sort, category, notify])
 
   const changePage = (next: number) => {
     const safe = Math.max(1, Math.min(pageCount, next))
@@ -1510,7 +1510,11 @@ function BrowseView({ selected, onChanged, notify }: { selected?: Instance; onCh
           <button className={type === 'resourcepack' ? 'active' : ''} onClick={() => { setType('resourcepack'); setPage(1) }}><Image size={16} /> Resource packs</button>
           <button className={type === 'shader' ? 'active' : ''} onClick={() => { setType('shader'); setPage(1) }}><Sparkles size={16} /> Shaders</button>
         </div>
-        <div className="search-box"><Search size={17} /><input placeholder={`Search ${labels[type]}…`} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} />{loading && <RefreshCw className="spin" size={16} />}</div>
+        <div className="discover-filter-row">
+          <div className="search-box"><Search size={17} /><input placeholder={`Search ${labels[type]}…`} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} />{loading && <RefreshCw className="spin" size={16} />}</div>
+          <label className="discover-select"><span>Sort by</span><select value={sort} onChange={event => { setSort(event.target.value as typeof sort); setPage(1) }}><option value="relevance">Relevance</option><option value="downloads">Most downloaded</option><option value="updated">Recently updated</option><option value="follows">Most followed</option></select></label>
+          {type === 'mod' && <label className="discover-select"><span>Category</span><select value={category} onChange={event => { setCategory(event.target.value); setPage(1) }}><option value="">All categories</option>{['adventure','decoration','economy','equipment','food','library','magic','management','minigame','mobs','optimization','social','technology','transportation','utility','worldgen'].map(value => <option key={value} value={value}>{value === 'worldgen' ? 'World generation' : value.charAt(0).toUpperCase() + value.slice(1)}</option>)}</select></label>}
+        </div>
       </div>
       {installing && progress && <ProgressStrip progress={progress} />}
       {loading && !results.length && <LoadingRows count={5} />}
@@ -1920,6 +1924,9 @@ function HostedServersView({ notify }: { notify: (message: string, kind?: ToastK
   const [backups, setBackups] = useState<Array<{ name: string; sizeBytes: number; createdAt: string }>>([])
   const [backupDelete, setBackupDelete] = useState<string | null>(null)
   const [section, setSection] = useState<'overview' | 'backups'>('overview')
+  const [serverFilter, setServerFilter] = useState('')
+  const [serverStatusFilter, setServerStatusFilter] = useState<'all' | 'running' | 'stopped'>('all')
+  const [logFilter, setLogFilter] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
   const refresh = useCallback(async () => {
     const result = await window.mega.hosting.list() as LocalHostedServer[]
@@ -1960,6 +1967,11 @@ function HostedServersView({ notify }: { notify: (message: string, kind?: ToastK
     return () => { active = false }
   }, [editor, form.software])
   const current = servers.find(item => item.id === selectedId)
+  const visibleServers = servers.filter(item => {
+    const matchesText = `${item.name} ${item.minecraftVersion} ${item.software} ${item.slug}`.toLowerCase().includes(serverFilter.trim().toLowerCase())
+    const matchesStatus = serverStatusFilter === 'all' || (serverStatusFilter === 'running' ? item.status === 'running' : ['stopped', 'error'].includes(item.status))
+    return matchesText && matchesStatus
+  })
   const refreshBackups = useCallback(async (id: string) => {
     setBackups(await window.mega.hosting.backups(id))
   }, [])
@@ -1997,15 +2009,19 @@ function HostedServersView({ notify }: { notify: (message: string, kind?: ToastK
   const canEdit = current && ['stopped', 'error'].includes(current.status)
   return <div className="page hosted-page">
     <PageHeading title="Host Servers"
-      actions={<button className="primary" onClick={() => edit()}><Plus size={16} /> Create server</button>} />
+      actions={<><button className="secondary" onClick={() => void refresh().catch(error => notify(errorMessage(error), 'error'))}><RefreshCw size={15}/> Refresh</button><button className="primary" onClick={() => edit()}><Plus size={16} /> Create server</button></>} />
     <div className="hosted-layout">
-      <div className="hosted-list">
-        {servers.map(item => <button key={item.id} className={`hosted-item ${item.id === selectedId ? 'selected' : ''}`} onClick={() => { setSelectedId(item.id); setSection('overview') }}>
+      <div className="hosted-list-wrap">
+        <div className="hosted-list-tools"><div className="search-box"><Search size={15}/><input aria-label="Filter local servers" placeholder="Find a server…" value={serverFilter} onChange={event => setServerFilter(event.target.value)}/></div><div className="hosted-status-filters"><button className={serverStatusFilter === 'all' ? 'active' : ''} onClick={() => setServerStatusFilter('all')}>All</button><button className={serverStatusFilter === 'running' ? 'active' : ''} onClick={() => setServerStatusFilter('running')}>Running</button><button className={serverStatusFilter === 'stopped' ? 'active' : ''} onClick={() => setServerStatusFilter('stopped')}>Stopped</button></div></div>
+        <div className="hosted-list">
+        {visibleServers.map(item => <button key={item.id} className={`hosted-item ${item.id === selectedId ? 'selected' : ''}`} onClick={() => { setSelectedId(item.id); setSection('overview') }}>
           <span className="hosted-item-icon"><Server size={20} /></span>
           <span className="hosted-item-copy"><strong>{item.name}</strong><small>{item.minecraftVersion} · {hostedSoftwareNames[item.software] ?? item.software}</small></span>
           <span className={`hosted-dot ${item.status === 'running' ? 'online' : ''}`} title={item.status} />
         </button>)}
         {!servers.length && <div className="hosted-empty"><HardDrive size={27}/><strong>No local servers yet</strong><p>Create your first server to get started.</p></div>}
+        {servers.length > 0 && !visibleServers.length && <div className="hosted-empty"><Search size={22}/><strong>No matching servers</strong><p>Change the search or status filter.</p></div>}
+        </div>
       </div>
       {current ? <div className="hosted-details">
         <div className="hosted-view-switch" aria-label="Server management sections">
@@ -2036,8 +2052,8 @@ function HostedServersView({ notify }: { notify: (message: string, kind?: ToastK
           </div>
           <p className="hosted-help">Your PC runs the world and must stay online. Friends join through the MegaClient relay.</p>
         </section>
-        <section className="panel hosted-console"><div className="panel-title"><span>Server console</span><small>{current.status === 'running' ? 'Live output' : 'Recent activity'}</small></div>
-          <div className="hosted-log" role="log" aria-live="off" ref={logRef} onScroll={event => { const el = event.currentTarget; setStickToBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40) }}>{current.logs.length ? current.logs.map((line, index) => <div key={index}>{line}</div>) : <span>No console output yet. Start the server to see activity.</span>}<div ref={endRef}/></div>
+        <section className="panel hosted-console"><div className="hosted-console-heading"><div className="panel-title"><span>Server console</span><small>{current.status === 'running' ? 'Live output' : 'Recent activity'}</small></div><div className="search-box hosted-log-search"><Search size={14}/><input aria-label="Filter server console" placeholder="Filter console…" value={logFilter} onChange={event => setLogFilter(event.target.value)}/></div></div>
+          <div className="hosted-log" role="log" aria-live="off" ref={logRef} onScroll={event => { const el = event.currentTarget; setStickToBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40) }}>{current.logs.filter(line => line.toLowerCase().includes(logFilter.trim().toLowerCase())).length ? current.logs.filter(line => line.toLowerCase().includes(logFilter.trim().toLowerCase())).map((line, index) => <div key={`${index}-${line}`}>{line}</div>) : <span>{current.logs.length ? 'No console lines match this filter.' : 'No console output yet. Start the server to see activity.'}</span>}<div ref={endRef}/></div>
           <div className="hosted-console-bar">
           <div className="hosted-quick-actions" role="group" aria-label="Quick commands">
             <button className="secondary" disabled={current.status !== 'running' || busy} onClick={() => void operate(() => window.mega.hosting.command(current.id, 'save-all'), 'World save requested.')}><Check size={14}/> Save world</button>
@@ -2171,7 +2187,6 @@ function ServersView({ selected, launching, notify }: { selected?: Instance; lau
           return (
             <article className={`server-card live-server-card ${status?.online ? 'online' : status ? 'offline' : 'loading'}`} key={server.id}>
               <div className="server-art">
-                <PixelScene />
                 {status?.icon ? <img src={status.icon} alt={`${server.name} server icon`} /> : <Server size={42} />}
               </div>
               <div className="server-copy">

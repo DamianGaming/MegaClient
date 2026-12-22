@@ -146,8 +146,11 @@ export async function searchContent(input: {
   type: DiscoverContentType
   instanceId?: string
   offset?: number
+  sort?: 'relevance' | 'downloads' | 'updated' | 'follows'
+  category?: string
 }): Promise<SearchResponse> {
   const facets: string[][] = [[`project_type:${input.type}`]]
+  if (input.category && input.type === 'mod' && /^[a-z0-9_-]{1,32}$/.test(input.category)) facets.push([`categories:${input.category}`])
   if (input.instanceId) {
     const instance = getInstance(input.instanceId)
     facets.push([`versions:${instance.minecraftVersion}`])
@@ -158,7 +161,7 @@ export async function searchContent(input: {
   url.searchParams.set('query', input.query.trim())
   url.searchParams.set('limit', '30')
   url.searchParams.set('offset', String(input.offset ?? 0))
-  url.searchParams.set('index', input.query.trim() ? 'relevance' : 'downloads')
+  url.searchParams.set('index', input.sort ?? (input.query.trim() ? 'relevance' : 'downloads'))
   url.searchParams.set('facets', JSON.stringify(facets))
 
   const cacheKey = url.toString()

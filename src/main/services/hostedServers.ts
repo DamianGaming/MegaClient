@@ -293,7 +293,7 @@ export async function deleteHostedBackup(id: string, name: string): Promise<void
 }
 
 
-const META_AGENT = 'MegaClient/1.12.22 (+https://megastudios.org.uk; local Minecraft server manager)'
+const META_AGENT = 'MegaClient/1.12.24 (+https://megastudios.org.uk; local Minecraft server manager)'
 const SUPPORTED = ['vanilla', 'paper', 'purpur', 'folia', 'fabric', 'custom'] as const
 const validVersion = (v: unknown): v is string => typeof v === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._ -]{0,59}$/.test(v)
 const validDownload = (url: string, hosts: readonly string[]): boolean => {

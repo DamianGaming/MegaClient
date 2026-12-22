@@ -1,4 +1,4 @@
-# MegaClient — Local Server Hosting (Launcher 1.12.22)
+# MegaClient — Local Server Hosting (Launcher 1.12.24)
 
 This release introduces a separate **Host Servers** navigation tab. The existing partnered **Servers** page and WillowSMP are unchanged.
 

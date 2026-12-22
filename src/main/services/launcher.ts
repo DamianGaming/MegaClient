@@ -408,7 +408,10 @@ function setGamePerformanceMode(mainWindow: BrowserWindow, active: boolean): voi
   gamePerformanceActive = active
   setGameplayUpdatePause(active)
   setServerStatusPaused(active)
-  setElectronPriority(active)
+  // Keep Electron at normal OS priority: lowering the whole launcher process
+  // also deprioritises the renderer and can make the launcher feel frozen
+  // while Minecraft is loading. Background network work is paused below.
+  if (!active) setElectronPriority(false)
 
   // Background throttling remains enabled so hidden launcher windows do not
   // continuously render while Minecraft owns the foreground/GPU.
