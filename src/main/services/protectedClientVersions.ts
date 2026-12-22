@@ -2,15 +2,15 @@
 // Keep old bundles untouched when adding another supported Minecraft version.
 export const PROTECTED_CLIENTS = {
   '26.2': {
-    minecraftVersion: '26.2', clientVersion: '0.14.3',
+    minecraftVersion: '26.2', clientVersion: '0.15.2',
     bundle: 'megaclient.bundle', verifier: 'launch-verifier.jar',
-    clientSha256: '4c2bb12123c9365795afb1b613f5b57bf427518052416870be79a79e0217e18a', verifierSha256: '37835a5c4dfb40ef1adf059c06780b18daa744298cdcb8238967c9f23b438537',
+    clientSha256: '09d7c05637961527b0f906cbe9a876c7f03451130d9e35ea1b4bc0d3f25db4a0', verifierSha256: 'de675aed3ae15fcd5e53f1bc56e7b40ac8922787796ccccf6d4c096ee3774f11',
     minimumFabricLoader: '0.19.3', minimumFabricApi: '0.152.2', javaClassVersion: 69
   },
   '26.3': {
-    minecraftVersion: '26.3', clientVersion: '0.14.3',
+    minecraftVersion: '26.3', clientVersion: '0.15.2',
     bundle: 'megaclient-26.3.bundle', verifier: 'launch-verifier-26.3.jar',
-    clientSha256: '471e205dfab8b866dc4b85eebdca56d4289b9406dc3e3860a803b474bd28e3eb', verifierSha256: 'e08f1b8771086c78c6b832c27250e67c76c650fa4442fe867ca2c78342c38840',
+    clientSha256: '2387bd57c389e324ee798deb2f1be31d107f339315aec14f688cb505dd9d2182', verifierSha256: '1d8c36ba659f2f4f20eafeea364fbc5b6e38d7779692b5db3358223c989096ff',
     minimumFabricLoader: '0.19.5', minimumFabricApi: '0.162.0', javaClassVersion: 69
   }
 } as const
