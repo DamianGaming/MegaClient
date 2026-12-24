@@ -30,10 +30,22 @@ test('server and launcher logos are no longer layered over decorative artwork', 
   assert.match(styles, /\.server-art img, \.server-art svg \{[^}]*box-shadow: none; border: 0; background: transparent/)
 })
 
-test('local hosting has server search, status filters and searchable console output', () => {
-  assert.match(app, /aria-label="Filter local servers"/)
-  assert.match(app, /serverStatusFilter === 'running'/)
-  assert.match(app, /serverStatusFilter === 'stopped'/)
-  assert.match(app, /aria-label="Filter server console"/)
-  assert.match(app, /No console lines match this filter/)
+test('Discover uses launcher-native filters and clearly marks installed content', () => {
+  assert.match(app, /<SelectMenu ariaLabel="Sort results"/)
+  assert.match(app, /<SelectMenu ariaLabel="Mod category"/)
+  assert.match(app, /installedIds\.has\(hit\.project_id\)/)
+  assert.match(app, /<Check size=\{14\} \/> Installed/)
+  assert.match(app, /mod\.enabled \? 'Enabled' : 'Disabled'/)
+  assert.match(app, /pack\.enabled \? 'Enabled' : 'Disabled'/)
+  assert.match(styles, /\.discover-select \.select-trigger/)
 })
+
+test('local server hosting feature and bridge are fully removed while partner servers remain', () => {
+  assert.doesNotMatch(app, /HostedServersView|id: 'hosting'|window\.mega\.hosting/)
+  assert.doesNotMatch(styles, /\.hosted-/)
+  assert.doesNotMatch(sourceTextSafe('src/preload/index.ts'), /hosting:/)
+  assert.doesNotMatch(sourceTextSafe('src/main/index.ts'), /hostedServers|initHostedServers|shutdownHostedServers/)
+  assert.match(app, /play\.willowsmp\.co\.uk/)
+})
+
+function sourceTextSafe(path) { return readFileSync(new URL(`../${path}`, import.meta.url), 'utf8') }

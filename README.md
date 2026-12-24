@@ -1,10 +1,10 @@
-# MegaClient Launcher 1.12.24
+# MegaClient Launcher 1.12.25
 
 MegaClient is a Windows Minecraft Java Edition launcher with Microsoft sign-in, isolated game instances, mod and modpack management, third-party profile imports, server shortcuts, skins and capes, Discord activity and automatic updates.
 
 ## Versions and compatibility
 
-- Launcher: **1.12.24**
+- Launcher: **1.12.25**
 - Protected in-game MegaClient: **0.15.2** (separate protected JARs for both supported Minecraft versions)
 - Minecraft: **26.2 and 26.3**, each with separate protected client resources and verifier
 - Minimum Fabric Loader: **0.19.3 (26.2)** / **0.19.5 (26.3)**
@@ -13,17 +13,15 @@ MegaClient is a Windows Minecraft Java Edition launcher with Microsoft sign-in, 
 
 Other Minecraft instances can use Vanilla, Fabric, Forge or NeoForge. Fabric Loader versions come from Fabric's live metadata with stable releases preferred; existing instance selections are not overwritten.
 
-## Local server hosting (expanded in 1.12.20)
+## This release (1.12.25)
 
-The **Host Servers** tab manages local Vanilla, Paper, Purpur, Folia, Fabric and Custom JAR Java Edition servers. Versions are discovered from the corresponding official providers rather than being limited to 26.2/26.3. Hosting includes EULA confirmation, Java compatibility checks, memory and gameplay settings, console commands and start/stop controls. The host maintains world saves on their PC; the supplied existing MegaClient relay forwards guest TCP traffic over an outbound WebSocket so no router port forwarding is required. See [HOSTING_GUIDE.md](HOSTING_GUIDE.md) for prerequisites, limitations, and how to prepare the VPS/host PC. Existing partnered Servers/WillowSMP are unchanged.
-
-## This release (1.12.24)
-
-- Kept the launcher responsive during Minecraft startup by no longer lowering Electron process priority; background update and partner-server checks remain paused while playing.
-- Added Modrinth discovery sorting and mod-category filtering, while retaining automatic Minecraft-version and loader compatibility facets.
-- Removed decorative artwork, coloured tiles, borders and heavy shadows behind launcher logos and the WillowSMP server icon.
-- Added local server search and running/stopped filters, plus console-line filtering and a manual server-list refresh.
-- Preserved existing local server folders, worlds, backups, EULA checks, Java provisioning and relay behaviour.
+- Removed the local Minecraft server hosting feature, its background service, IPC bridge, navigation and related UI. Existing local server files in the user's data folder are left untouched.
+- Kept the partner Servers page and WillowSMP (`play.willowsmp.co.uk`) working as before.
+- Updated Discover sorting and category controls to use the launcher's own responsive dropdowns.
+- Discover checks the selected instance for installed mods, resource packs and shaders, shows a clear **Installed** state and prevents duplicate installation actions. The selected modpack is also recognised.
+- Added explicit Enabled / Disabled labels in Manage for mods, resource packs and shaders.
+- Refined the WillowSMP server card with cleaner proportions, subtler hover feedback and reduced-motion support.
+- Kept protected Minecraft 26.2 / 26.3 client resources and launch responsiveness improvements intact.
 
 ## Previous workspace improvements
 
@@ -46,7 +44,7 @@ npm run typecheck
 npm run build
 ```
 
-After testing the Windows installer and a real authenticated launch, double-click `publish-megaclient-update.cmd` and enter `1.12.24`.
+After testing the Windows installer and a real authenticated launch, double-click `publish-megaclient-update.cmd` and enter `1.12.25`.
 
 ## Security and import safety
 

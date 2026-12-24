@@ -4,13 +4,13 @@ export const PROTECTED_CLIENTS = {
   '26.2': {
     minecraftVersion: '26.2', clientVersion: '0.15.2',
     bundle: 'megaclient.bundle', verifier: 'launch-verifier.jar',
-    clientSha256: '09d7c05637961527b0f906cbe9a876c7f03451130d9e35ea1b4bc0d3f25db4a0', verifierSha256: 'de675aed3ae15fcd5e53f1bc56e7b40ac8922787796ccccf6d4c096ee3774f11',
+    clientSha256: '89c9f9a2434d85e4ab04cf422e256ebcb9b652ca03cd7ac664b303daa545ce55', verifierSha256: 'de675aed3ae15fcd5e53f1bc56e7b40ac8922787796ccccf6d4c096ee3774f11',
     minimumFabricLoader: '0.19.3', minimumFabricApi: '0.152.2', javaClassVersion: 69
   },
   '26.3': {
     minecraftVersion: '26.3', clientVersion: '0.15.2',
     bundle: 'megaclient-26.3.bundle', verifier: 'launch-verifier-26.3.jar',
-    clientSha256: '2387bd57c389e324ee798deb2f1be31d107f339315aec14f688cb505dd9d2182', verifierSha256: '1d8c36ba659f2f4f20eafeea364fbc5b6e38d7779692b5db3358223c989096ff',
+    clientSha256: '226cd11907486c47b94ec60dc74128abd4cf545f69d941586a145e65e04ba0a6', verifierSha256: '1d8c36ba659f2f4f20eafeea364fbc5b6e38d7779692b5db3358223c989096ff',
     minimumFabricLoader: '0.19.5', minimumFabricApi: '0.162.0', javaClassVersion: 69
   }
 } as const

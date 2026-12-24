@@ -11,7 +11,7 @@ import { protectedClientFor, PROTECTED_MINECRAFT_VERSIONS } from './protectedCli
 const execFileAsync = promisify(execFile)
 const MAGIC = Buffer.from('MCB1', 'ascii')
 const AAD = Buffer.from('MegaClientPayload:v1', 'utf8')
-export const EXPECTED_CLIENT_JAR_SHA256 = '09d7c05637961527b0f906cbe9a876c7f03451130d9e35ea1b4bc0d3f25db4a0'
+export const EXPECTED_CLIENT_JAR_SHA256 = '89c9f9a2434d85e4ab04cf422e256ebcb9b652ca03cd7ac664b303daa545ce55'
 export const EXPECTED_VERIFIER_SHA256 = 'de675aed3ae15fcd5e53f1bc56e7b40ac8922787796ccccf6d4c096ee3774f11'
 export const PROTECTED_CLIENT_VERSION = '0.15.2'
 export const PROTECTED_MINECRAFT_VERSION = '26.2'

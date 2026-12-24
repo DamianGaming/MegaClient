@@ -45,7 +45,7 @@ import {
 // Keep the canvas renderer out of the initial launcher bundle until cosmetics opens.
 const Skin3DPreview = lazy(() => import('./Skin3DPreview'))
 
-type Tab = 'home' | 'instances' | 'browse' | 'manage' | 'servers' | 'hosting' | 'cosmetics' | 'settings'
+type Tab = 'home' | 'instances' | 'browse' | 'manage' | 'servers' | 'cosmetics' | 'settings'
 type Loader = 'vanilla' | 'forge' | 'neoforge' | 'fabric'
 type ToastKind = 'error' | 'success' | 'warning'
 
@@ -214,13 +214,12 @@ const navItems: Array<{ id: Tab; label: string; icon: typeof Home }> = [
   { id: 'browse', label: 'Discover', icon: Search },
   { id: 'manage', label: 'Manage', icon: Layers3 },
   { id: 'servers', label: 'Servers', icon: Server },
-  { id: 'hosting', label: 'Host Servers', icon: HardDrive },
   { id: 'cosmetics', label: 'Skin & cape', icon: Palette },
   { id: 'settings', label: 'Settings', icon: Settings }
 ]
 
 const navGroups: Array<{ label: string; items: Tab[] }> = [
-  { label: 'Play', items: ['home', 'instances', 'hosting'] },
+  { label: 'Play', items: ['home', 'instances'] },
   { label: 'Content', items: ['browse', 'manage', 'servers', 'cosmetics'] },
   { label: 'Launcher', items: ['settings'] }
 ]
@@ -324,7 +323,7 @@ function App() {
   const [instances, setInstances] = useState<Instance[]>([])
   const [selectedId, setSelectedId] = useState<string>()
   const [settings, setSettings] = useState<SettingsData | null>(null)
-  const [version, setVersion] = useState('1.12.24')
+  const [version, setVersion] = useState('1.12.25')
   const [clientVersion, setClientVersion] = useState(CLIENT_FALLBACK_VERSION)
   const [booting, setBooting] = useState(true)
   const [bootError, setBootError] = useState<string>()
@@ -663,7 +662,6 @@ function App() {
         {tab === 'browse' && <BrowseView selected={selected} onChanged={bootstrap} notify={notify} />}
         {tab === 'manage' && <ManageView selected={selected} notify={notify} />}
         {tab === 'servers' && <ServersView selected={selected} launching={launching} notify={notify} />}
-        {tab === 'hosting' && <HostedServersView notify={notify} />}
         {tab === 'cosmetics' && <CosmeticsView account={account} notify={notify} />}
         {tab === 'settings' && settings && (
           <SettingsView settings={settings} setSettings={setSettings} update={update} version={version} clientVersion={clientVersion} discordConfigured={discordConfigured} notify={notify} />
@@ -776,7 +774,7 @@ export function SplashWindow() {
     value: 8,
     message: 'Starting MegaClient',
     detail: 'Preparing the secure launcher',
-    launcherVersion: '1.12.24',
+    launcherVersion: '1.12.25',
     clientVersion: CLIENT_FALLBACK_VERSION
   })
   const [visualProgress, setVisualProgress] = useState(8)
@@ -1105,7 +1103,8 @@ function SelectMenu({
   disabled = false,
   placeholder = 'Select an option',
   ariaLabel,
-  emptyLabel = 'No compatible options found'
+  emptyLabel = 'No compatible options found',
+  searchPlaceholder = 'Search options…'
 }: {
   value: string
   options: SelectMenuOption[]
@@ -1114,6 +1113,7 @@ function SelectMenu({
   placeholder?: string
   ariaLabel: string
   emptyLabel?: string
+  searchPlaceholder?: string
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -1224,7 +1224,7 @@ function SelectMenu({
                     setOpen(false)
                   }
                 }}
-                placeholder="Search versions…"
+                placeholder={searchPlaceholder}
                 aria-label={`Search ${ariaLabel.toLowerCase()}`}
               />
             </div>
@@ -1443,6 +1443,7 @@ function BrowseView({ selected, onChanged, notify }: { selected?: Instance; onCh
   const [results, setResults] = useState<SearchHit[]>([])
   const [loading, setLoading] = useState(false)
   const [installing, setInstalling] = useState<string>()
+  const [installedIds, setInstalledIds] = useState<Set<string>>(() => new Set())
   const [progress, setProgress] = useState<any>(null)
   const [page, setPage] = useState(1)
   const [totalHits, setTotalHits] = useState(0)
@@ -1453,6 +1454,30 @@ function BrowseView({ selected, onChanged, notify }: { selected?: Instance; onCh
 
   useEffect(() => window.mega.mods.onProgress(setProgress), [])
   useEffect(() => setPage(1), [selected?.id])
+
+  useEffect(() => {
+    let active = true
+    const loadInstalled = async () => {
+      if (!selected) { setInstalledIds(new Set()); return }
+      try {
+        let ids: string[] = []
+        if (type === 'mod') {
+          const items = await window.mega.mods.list(selected.id) as ModItem[]
+          ids = items.flatMap(item => item.projectId ? [item.projectId] : [])
+        } else if (type === 'resourcepack' || type === 'shader') {
+          const items = await window.mega.packs.list(selected.id, type) as PackItem[]
+          ids = items.flatMap(item => item.projectId ? [item.projectId] : [])
+        } else if (selected.modpack?.projectId) {
+          ids = [selected.modpack.projectId]
+        }
+        if (active) setInstalledIds(new Set(ids))
+      } catch {
+        if (active) setInstalledIds(new Set())
+      }
+    }
+    void loadInstalled()
+    return () => { active = false }
+  }, [selected?.id, selected?.modpack?.projectId, type])
 
   useEffect(() => {
     const current = ++requestId.current
@@ -1484,6 +1509,7 @@ function BrowseView({ selected, onChanged, notify }: { selected?: Instance; onCh
       if (type === 'mod') await window.mega.mods.install(selected.id, hit.project_id)
       else if (type === 'modpack') await window.mega.mods.installModpack(selected.id, hit.project_id)
       else await window.mega.packs.install(selected.id, hit.project_id, type)
+      setInstalledIds(current => new Set(current).add(hit.project_id))
       notify(`${hit.title} installed.`, 'success')
       await onChanged()
     } catch (error) {
@@ -1512,8 +1538,8 @@ function BrowseView({ selected, onChanged, notify }: { selected?: Instance; onCh
         </div>
         <div className="discover-filter-row">
           <div className="search-box"><Search size={17} /><input placeholder={`Search ${labels[type]}…`} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} />{loading && <RefreshCw className="spin" size={16} />}</div>
-          <label className="discover-select"><span>Sort by</span><select value={sort} onChange={event => { setSort(event.target.value as typeof sort); setPage(1) }}><option value="relevance">Relevance</option><option value="downloads">Most downloaded</option><option value="updated">Recently updated</option><option value="follows">Most followed</option></select></label>
-          {type === 'mod' && <label className="discover-select"><span>Category</span><select value={category} onChange={event => { setCategory(event.target.value); setPage(1) }}><option value="">All categories</option>{['adventure','decoration','economy','equipment','food','library','magic','management','minigame','mobs','optimization','social','technology','transportation','utility','worldgen'].map(value => <option key={value} value={value}>{value === 'worldgen' ? 'World generation' : value.charAt(0).toUpperCase() + value.slice(1)}</option>)}</select></label>}
+          <label className="discover-select"><span>Sort by</span><SelectMenu ariaLabel="Sort results" value={sort} onChange={value => { setSort(value as typeof sort); setPage(1) }} options={[{ value: 'relevance', label: 'Relevance' }, { value: 'downloads', label: 'Most downloaded' }, { value: 'updated', label: 'Recently updated' }, { value: 'follows', label: 'Most followed' }]} /></label>
+          {type === 'mod' && <label className="discover-select"><span>Category</span><SelectMenu ariaLabel="Mod category" value={category} placeholder="All categories" searchPlaceholder="Search categories…" onChange={value => { setCategory(value); setPage(1) }} options={[{ value: '', label: 'All categories' }, ...['adventure','decoration','economy','equipment','food','library','magic','management','minigame','mobs','optimization','social','technology','transportation','utility','worldgen'].map(value => ({ value, label: value === 'worldgen' ? 'World generation' : value.charAt(0).toUpperCase() + value.slice(1) }))]} /></label>}
         </div>
       </div>
       {installing && progress && <ProgressStrip progress={progress} />}
@@ -1523,7 +1549,7 @@ function BrowseView({ selected, onChanged, notify }: { selected?: Instance; onCh
           <article key={hit.project_id} className="content-card">
             <div className="content-icon">{hit.icon_url ? <img src={hit.icon_url} alt="" loading="lazy" decoding="async" /> : fallbackIcon}</div>
             <div className="content-copy"><h3>{hit.title}<span>by {hit.author}</span></h3><p>{hit.description}</p><div className="content-meta"><span><Download size={13} />{formatDownloads(hit.downloads)}</span>{hit.categories.slice(0, 2).map((category) => <span key={category}>{category}</span>)}</div></div>
-            <button className="secondary install-button" disabled={!selected || Boolean(installing)} onClick={() => install(hit)}>{installing === hit.project_id ? <RefreshCw className="spin" /> : <Download />} {installing === hit.project_id ? 'Installing…' : 'Install'}</button>
+            {installedIds.has(hit.project_id) ? <span className="installed-badge"><Check size={14} /> Installed</span> : <button className="secondary install-button" disabled={!selected || Boolean(installing)} onClick={() => install(hit)}>{installing === hit.project_id ? <RefreshCw className="spin" /> : <Download />} {installing === hit.project_id ? 'Installing…' : 'Install'}</button>}
           </article>
         ))}
       </div>
@@ -1697,7 +1723,7 @@ function ModsManager({ selected, notify }: { selected?: Instance; notify: (messa
             <div className="mod-name"><div>{mod.iconUrl ? <img src={mod.iconUrl} alt="" loading="lazy" /> : <Box />}</div><span><strong>{mod.title}</strong><small>{mod.fileName}</small></span></div>
             <span>{mod.versionNumber ?? 'Local file'}</span>
             <span className="source-tag">{mod.source === 'modrinth' ? 'Modrinth' : 'Local'}</span>
-            <button className={`toggle ${mod.enabled ? 'on' : ''}`} aria-label={mod.enabled ? `Disable ${mod.title}` : `Enable ${mod.title}`} onClick={() => toggle(mod)}><i /></button>
+            <div className="mod-status-cell"><span className={`content-state ${mod.enabled ? 'enabled' : 'disabled'}`}>{mod.enabled ? 'Enabled' : 'Disabled'}</span><button className={`toggle ${mod.enabled ? 'on' : ''}`} aria-label={mod.enabled ? `Disable ${mod.title}` : `Enable ${mod.title}`} onClick={() => toggle(mod)}><i /></button></div>
             <div className="row-actions">{mod.projectId && <button title="Check for update" onClick={() => updateOne(mod)}><RefreshCw /></button>}<button title="Remove" onClick={() => setPendingRemove(mod)}><Trash2 /></button></div>
           </div>
         ))}
@@ -1758,7 +1784,7 @@ function PacksManager({ selected, type, notify }: { selected?: Instance; type: '
           <article className={`pack-card ${pack.enabled ? '' : 'disabled'}`} key={`${pack.contentType}:${pack.fileName}`}>
             <div className="pack-icon">{pack.iconUrl ? <img src={pack.iconUrl} alt="" loading="lazy" /> : type === 'resourcepack' ? <Image /> : <Sparkles />}</div>
             <div className="pack-copy"><h3>{pack.title}</h3><p>{pack.versionNumber ?? 'Local file'}</p></div>
-            <button className={`toggle ${pack.enabled ? 'on' : ''}`} aria-label={pack.enabled ? 'Disable' : 'Enable'} onClick={() => toggle(pack)}><i /></button>
+            <span className={`content-state ${pack.enabled ? 'enabled' : 'disabled'}`}>{pack.enabled ? 'Enabled' : 'Disabled'}</span><button className={`toggle ${pack.enabled ? 'on' : ''}`} aria-label={pack.enabled ? 'Disable' : 'Enable'} onClick={() => toggle(pack)}><i /></button>
             <button className="icon-button danger-icon" title="Remove" onClick={() => setPendingRemove(pack)}><Trash2 size={16} /></button>
           </article>
         ))}
@@ -1865,267 +1891,6 @@ function WorldDownloadModal({ onClose, onDownload }: { onClose: () => void; onDo
   )
 }
 
-interface LocalHostedServer {
-  id: string
-  name: string
-  slug: string
-  minecraftVersion: string
-  software: 'vanilla' | 'paper' | 'purpur' | 'folia' | 'fabric' | 'custom'
-  port: number
-  memoryMb: number
-  maxPlayers: number
-  motd: string
-  difficulty: 'peaceful' | 'easy' | 'normal' | 'hard'
-  gamemode: 'survival' | 'creative' | 'adventure' | 'spectator'
-  viewDistance: number
-  simulationDistance: number
-  spawnProtection: number
-  pvp: boolean
-  whitelist: boolean
-  allowFlight: boolean
-  hardcore: boolean
-  requiredJava: number
-  javaPath: string
-  eulaAccepted: boolean
-  status: 'stopped' | 'installing' | 'starting' | 'running' | 'stopping' | 'error'
-  relayStatus: 'offline' | 'connecting' | 'online'
-  address?: string
-  players: number
-  error?: string
-  logs: string[]
-}
-
-const hostedSoftwareNames: Record<LocalHostedServer['software'], string> = {
-  vanilla: 'Vanilla', paper: 'Paper', purpur: 'Purpur', folia: 'Folia', fabric: 'Fabric', custom: 'Custom JAR'
-}
-const serverDefaults = {
-  name: '', slug: '', minecraftVersion: '26.3', software: 'vanilla', port: 25565,
-  memoryMb: 3072, maxPlayers: 8, motd: 'Hosted with MegaClient',
-  difficulty: 'normal', gamemode: 'survival', viewDistance: 8, simulationDistance: 6, spawnProtection: 16,
-  pvp: true, whitelist: false, allowFlight: false, hardcore: false, javaPath: ''
-} as const
-
-function HostedServersView({ notify }: { notify: (message: string, kind?: ToastKind) => void }) {
-  const [servers, setServers] = useState<LocalHostedServer[]>([])
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [editor, setEditor] = useState<'new' | 'edit' | null>(null)
-  const [form, setForm] = useState<Record<string, string | number | boolean>>({ ...serverDefaults })
-  const [busy, setBusy] = useState(false)
-  const [serverVersions, setServerVersions] = useState<string[]>([])
-  const [versionsLoading, setVersionsLoading] = useState(false)
-  const [versionError, setVersionError] = useState('')
-  const [command, setCommand] = useState('')
-  const [progress, setProgress] = useState<Record<string, { message: string; percent: number }>>({})
-  const [stickToBottom, setStickToBottom] = useState(true)
-  const logRef = useRef<HTMLDivElement>(null)
-  const [eulaAgreed, setEulaAgreed] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
-  const [deleteFiles, setDeleteFiles] = useState(false)
-  const [backups, setBackups] = useState<Array<{ name: string; sizeBytes: number; createdAt: string }>>([])
-  const [backupDelete, setBackupDelete] = useState<string | null>(null)
-  const [section, setSection] = useState<'overview' | 'backups'>('overview')
-  const [serverFilter, setServerFilter] = useState('')
-  const [serverStatusFilter, setServerStatusFilter] = useState<'all' | 'running' | 'stopped'>('all')
-  const [logFilter, setLogFilter] = useState('')
-  const endRef = useRef<HTMLDivElement>(null)
-  const refresh = useCallback(async () => {
-    const result = await window.mega.hosting.list() as LocalHostedServer[]
-    setServers(result)
-    setSelectedId(old => result.some(item => item.id === old) ? old : result[0]?.id ?? null)
-  }, [])
-  useEffect(() => {
-    void refresh().catch(error => notify(errorMessage(error), 'error'))
-    let timer: number | undefined
-    const unsubscribe = window.mega.hosting.onEvent(event => {
-      if (event.type === 'progress' && typeof event.percent === 'number') {
-        setProgress(old => ({ ...old, [event.id]: { message: event.message || 'Preparing files', percent: event.percent! } }))
-      }
-      if (timer !== undefined) return
-      timer = window.setTimeout(() => {
-        timer = undefined
-        void refresh().catch(() => undefined)
-      }, 160)
-    })
-    return () => { unsubscribe(); if (timer !== undefined) window.clearTimeout(timer) }
-  }, [refresh, notify])
-  // Query the official server project's version catalog. A slow response for a
-  // previously selected platform may never override the newest selection.
-  useEffect(() => {
-    if (!editor || form.software === 'custom') { setServerVersions([]); setVersionsLoading(false); setVersionError(''); return }
-    let active = true
-    setVersionsLoading(true)
-    setVersionError('')
-    void window.mega.hosting.versions(String(form.software)).then((versions: string[]) => {
-      if (!active) return
-      setServerVersions(versions)
-      setForm(previous => {
-        if (previous.software !== form.software || versions.includes(String(previous.minecraftVersion))) return previous
-        return { ...previous, minecraftVersion: versions[0] ?? String(previous.minecraftVersion) }
-      })
-    }).catch((error: unknown) => { if (active) { setServerVersions([]); setVersionError(errorMessage(error)) } })
-      .finally(() => { if (active) setVersionsLoading(false) })
-    return () => { active = false }
-  }, [editor, form.software])
-  const current = servers.find(item => item.id === selectedId)
-  const visibleServers = servers.filter(item => {
-    const matchesText = `${item.name} ${item.minecraftVersion} ${item.software} ${item.slug}`.toLowerCase().includes(serverFilter.trim().toLowerCase())
-    const matchesStatus = serverStatusFilter === 'all' || (serverStatusFilter === 'running' ? item.status === 'running' : ['stopped', 'error'].includes(item.status))
-    return matchesText && matchesStatus
-  })
-  const refreshBackups = useCallback(async (id: string) => {
-    setBackups(await window.mega.hosting.backups(id))
-  }, [])
-  useEffect(() => {
-    if (section !== 'backups' || !selectedId) return
-    void refreshBackups(selectedId).catch(error => notify(errorMessage(error), 'error'))
-  }, [section, selectedId, refreshBackups, notify])
-  useEffect(() => { setStickToBottom(true) }, [selectedId])
-  useEffect(() => {
-    const element = logRef.current
-    if (element && stickToBottom) element.scrollTop = element.scrollHeight
-  }, [current?.logs.length, current?.id, stickToBottom])
-  const operate = async (action: () => Promise<unknown>, success?: string) => {
-    if (busy) return
-    setBusy(true)
-    try { await action(); await refresh(); if (success) notify(success) }
-    catch (error) { notify(errorMessage(error), 'error') }
-    finally { setBusy(false) }
-  }
-  const edit = (server?: LocalHostedServer) => {
-    setForm(server ? {
-      name: server.name, slug: server.slug, minecraftVersion: server.minecraftVersion, software: server.software,
-      port: server.port, memoryMb: server.memoryMb, maxPlayers: server.maxPlayers, motd: server.motd,
-      difficulty: server.difficulty, gamemode: server.gamemode, viewDistance: server.viewDistance,
-      simulationDistance: server.simulationDistance, spawnProtection: server.spawnProtection,
-      pvp: server.pvp, whitelist: server.whitelist, allowFlight: server.allowFlight, hardcore: server.hardcore, javaPath: server.javaPath
-    } : { ...serverDefaults, port: 25565 + servers.length })
-    setEditor(server ? 'edit' : 'new')
-  }
-  const save = () => void operate(async () => {
-    if (editor === 'edit' && current) await window.mega.hosting.update(current.id, form)
-    else { const newServer = await window.mega.hosting.create(form) as LocalHostedServer; setSelectedId(newServer.id) }
-    setEditor(null)
-  }, editor === 'edit' ? 'Server settings saved.' : 'Local server created. You can start it when ready.')
-  const canEdit = current && ['stopped', 'error'].includes(current.status)
-  return <div className="page hosted-page">
-    <PageHeading title="Host Servers"
-      actions={<><button className="secondary" onClick={() => void refresh().catch(error => notify(errorMessage(error), 'error'))}><RefreshCw size={15}/> Refresh</button><button className="primary" onClick={() => edit()}><Plus size={16} /> Create server</button></>} />
-    <div className="hosted-layout">
-      <div className="hosted-list-wrap">
-        <div className="hosted-list-tools"><div className="search-box"><Search size={15}/><input aria-label="Filter local servers" placeholder="Find a server…" value={serverFilter} onChange={event => setServerFilter(event.target.value)}/></div><div className="hosted-status-filters"><button className={serverStatusFilter === 'all' ? 'active' : ''} onClick={() => setServerStatusFilter('all')}>All</button><button className={serverStatusFilter === 'running' ? 'active' : ''} onClick={() => setServerStatusFilter('running')}>Running</button><button className={serverStatusFilter === 'stopped' ? 'active' : ''} onClick={() => setServerStatusFilter('stopped')}>Stopped</button></div></div>
-        <div className="hosted-list">
-        {visibleServers.map(item => <button key={item.id} className={`hosted-item ${item.id === selectedId ? 'selected' : ''}`} onClick={() => { setSelectedId(item.id); setSection('overview') }}>
-          <span className="hosted-item-icon"><Server size={20} /></span>
-          <span className="hosted-item-copy"><strong>{item.name}</strong><small>{item.minecraftVersion} · {hostedSoftwareNames[item.software] ?? item.software}</small></span>
-          <span className={`hosted-dot ${item.status === 'running' ? 'online' : ''}`} title={item.status} />
-        </button>)}
-        {!servers.length && <div className="hosted-empty"><HardDrive size={27}/><strong>No local servers yet</strong><p>Create your first server to get started.</p></div>}
-        {servers.length > 0 && !visibleServers.length && <div className="hosted-empty"><Search size={22}/><strong>No matching servers</strong><p>Change the search or status filter.</p></div>}
-        </div>
-      </div>
-      {current ? <div className="hosted-details">
-        <div className="hosted-view-switch" aria-label="Server management sections">
-          <button className={section === 'overview' ? 'active' : ''} onClick={() => setSection('overview')}><Gauge size={15}/> Overview & console</button>
-          <button className={section === 'backups' ? 'active' : ''} onClick={() => setSection('backups')}><HardDrive size={15}/> World backups</button>
-        </div>
-        {section === 'overview' && <><section className="panel hosted-summary">
-          <div className="hosted-headline"><div><h2>{current.name}</h2><p>{current.minecraftVersion} · {hostedSoftwareNames[current.software] ?? current.software} · {current.memoryMb / 1024} GB allocated</p></div><span className={`hosted-status ${current.status}`}>{current.status}</span></div>
-          <div className="hosted-address"><div><small>Join address</small><strong>{current.address || `${current.slug}.worlds.megastudios.org.uk`}</strong><small>{current.relayStatus === 'online' ? `Publicly available · ${current.players} player${current.players === 1 ? '' : 's'} online` : current.status === 'running' ? 'Connecting to public hosting…' : 'Available once the server starts'}</small></div><button className="secondary" disabled={current.relayStatus !== 'online'} onClick={() => void operate(() => window.mega.hosting.copy(current.id), 'Address copied.')}><Copy size={16}/></button></div>
-          <div className="hosted-stats">
-            <span><small>Local port</small><strong>{current.port}</strong></span>
-            <span><small>Java requirement</small><strong>{current.requiredJava}+ · Auto setup</strong></span>
-            <span><small>Players</small><strong>{current.players} / {current.maxPlayers}</strong></span>
-            <span><small>Public access</small><strong>{current.relayStatus === 'online' ? 'Connected' : current.relayStatus === 'connecting' ? 'Connecting' : 'Offline'}</strong></span>
-          </div>
-          {current.status === 'installing' && progress[current.id] && <div className="hosted-transfer"><span>{progress[current.id]?.message} · {progress[current.id]?.percent}%</span><div className="progress"><i style={{ width: `${progress[current.id]?.percent ?? 0}%` }}/></div></div>}
-          {current.error && <div className="notice compact-notice"><AlertTriangle size={17}/><div><strong>Server notice</strong><p>{current.error}</p></div></div>}
-          <div className="hosted-actions">
-            {['stopped','error'].includes(current.status) ? <button className="primary" disabled={busy} onClick={() => current.eulaAccepted ? void operate(() => window.mega.hosting.start(current.id)) : setEulaAgreed(true)}><Play size={16}/> Start server</button>
-              : <button className="secondary" disabled={busy || current.status === 'stopping' || current.status === 'installing'} onClick={() => void operate(() => window.mega.hosting.stop(current.id))}><Square size={15}/> Stop server</button>}
-            <button className="secondary" onClick={() => void operate(() => window.mega.hosting.folder(current.id))}><FolderOpen size={16}/> Open files</button>
-            <button className="secondary" disabled={busy} onClick={() => void operate(async () => {
-              const copy = await window.mega.hosting.duplicate(current.id) as LocalHostedServer
-              setSelectedId(copy.id); setSection('overview')
-            }, 'Server profile duplicated; original world was not copied.')}><Copy size={16}/> Duplicate</button>
-            <button className="secondary" disabled={!canEdit || busy} onClick={() => edit(current)}><Settings size={16}/> Settings</button>
-            <button className="secondary" disabled={!canEdit || busy} onClick={() => { setDeleteTarget(current.id); setDeleteFiles(false) }}><Trash2 size={16}/> Remove</button>
-          </div>
-          <p className="hosted-help">Your PC runs the world and must stay online. Friends join through the MegaClient relay.</p>
-        </section>
-        <section className="panel hosted-console"><div className="hosted-console-heading"><div className="panel-title"><span>Server console</span><small>{current.status === 'running' ? 'Live output' : 'Recent activity'}</small></div><div className="search-box hosted-log-search"><Search size={14}/><input aria-label="Filter server console" placeholder="Filter console…" value={logFilter} onChange={event => setLogFilter(event.target.value)}/></div></div>
-          <div className="hosted-log" role="log" aria-live="off" ref={logRef} onScroll={event => { const el = event.currentTarget; setStickToBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40) }}>{current.logs.filter(line => line.toLowerCase().includes(logFilter.trim().toLowerCase())).length ? current.logs.filter(line => line.toLowerCase().includes(logFilter.trim().toLowerCase())).map((line, index) => <div key={`${index}-${line}`}>{line}</div>) : <span>{current.logs.length ? 'No console lines match this filter.' : 'No console output yet. Start the server to see activity.'}</span>}<div ref={endRef}/></div>
-          <div className="hosted-console-bar">
-          <div className="hosted-quick-actions" role="group" aria-label="Quick commands">
-            <button className="secondary" disabled={current.status !== 'running' || busy} onClick={() => void operate(() => window.mega.hosting.command(current.id, 'save-all'), 'World save requested.')}><Check size={14}/> Save world</button>
-            <button className="secondary" disabled={current.status !== 'running' || busy} onClick={() => void operate(() => window.mega.hosting.command(current.id, 'list'))}><UserRound size={14}/> List players</button>
-            <button className="secondary" disabled={current.status !== 'running' || busy} onClick={() => void operate(() => window.mega.hosting.command(current.id, 'whitelist list'))}><ShieldCheck size={14}/> Whitelist</button>
-          </div>
-          <form className="hosted-command" onSubmit={event => { event.preventDefault(); const value = command.trim(); if (!value) return; void operate(() => window.mega.hosting.command(current.id, value)); setCommand('') }}>
-            <input aria-label="Server command" placeholder="Enter a server command…" value={command} disabled={current.status !== 'running' || busy} onChange={event => setCommand(event.target.value)} maxLength={300}/>
-            <button className="secondary" type="submit" disabled={current.status !== 'running' || !command.trim() || busy}>Send</button>
-          </form>
-          </div>
-        </section></>}
-        {section === 'backups' && <section className="panel hosted-summary">
-          <div className="panel-title"><span>World backups</span><small>{backups.length} saved</small></div>
-          <p className="hosted-help">Create compressed snapshots of your worlds and server.properties. Stop your server first so every world file is saved consistently. Backups are stored outside the server folder.</p>
-          <div className="hosted-actions hosted-backup-actions">
-            <button className="primary" disabled={!canEdit || busy} onClick={() => void operate(async () => {
-              await window.mega.hosting.createBackup(current.id); await refreshBackups(current.id)
-            }, 'World backup created successfully.')}><HardDrive size={16}/> {busy ? 'Creating backup…' : 'Create backup'}</button>
-            <button className="secondary" onClick={() => void operate(() => window.mega.hosting.openBackupFolder(current.id))}><FolderOpen size={16}/> Open backups folder</button>
-          </div>
-          <div className="hosted-backup-list">
-            {backups.length ? backups.map(item => <div className="hosted-backup-item" key={item.name}>
-              <HardDrive size={18}/><div><strong>{new Date(item.createdAt).toLocaleString()}</strong><small>{(item.sizeBytes / 1024 / 1024).toFixed(1)} MB · World snapshot</small></div>
-              <button className="secondary" aria-label="Delete backup" disabled={busy} onClick={() => setBackupDelete(item.name)}><Trash2 size={15}/></button>
-            </div>) : <div className="hosted-empty"><HardDrive size={24}/><strong>No backups yet</strong><p>Create a snapshot after your world has been generated.</p></div>}
-          </div>
-          <p className="hosted-help">To restore, stop the server and use Open backups folder to extract the selected archive to the server folder, keeping a copy of the existing world first.</p>
-        </section>}
-      </div> : <div className="empty-state hosted-main-empty"><Server size={36}/><h2>Your own Minecraft server</h2><p>Choose a Minecraft version, name and memory limit. Worlds stay stored on your PC.</p><button className="primary" onClick={() => edit()}><Plus size={16}/> Create server</button></div>}
-    </div>
-    {editor && <div className="modal-backdrop" onPointerDown={() => !busy && setEditor(null)}><div className="modal hosted-modal" role="dialog" aria-modal="true" aria-label={editor === 'new' ? 'Create local server' : 'Edit local server'} onPointerDown={event => event.stopPropagation()}>
-      <div className="modal-header"><div><small>LOCAL HOSTING</small><h2>{editor === 'new' ? 'Create a Minecraft server' : 'Server settings'}</h2></div><button onClick={() => setEditor(null)} aria-label="Close" disabled={busy}><X/></button></div>
-      <div className="hosted-form">
-        <label className="field-label">Server name<input value={String(form.name ?? '')} maxLength={48} onChange={event => setForm(p => ({ ...p, name: event.target.value, ...(editor === 'new' ? { slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-{2,}/g, '-').slice(0, 32) } : {}) }))}/></label>
-        <label className="field-label">Public address<input value={String(form.slug ?? '')} maxLength={32} onChange={event => setForm(p => ({ ...p, slug: event.target.value.toLowerCase() }))}/><small>.worlds.megastudios.org.uk</small></label>
-        <div className="form-grid"><label className="field-label">Minecraft version<><input list="hosted-minecraft-versions" value={String(form.minecraftVersion)} onChange={event => setForm(p => ({ ...p, minecraftVersion: event.target.value }))} placeholder="e.g. 1.21.11, 26.3"/><datalist id="hosted-minecraft-versions">{serverVersions.map(version => <option key={version} value={version}/>)}</datalist></>{versionsLoading && <small>Loading available versions…</small>}{versionError && <small>Version list unavailable: {versionError}. You can enter an exact version.</small>}</label><label className="field-label">Server type<select value={String(form.software)} onChange={event => setForm(p => ({ ...p, software: event.target.value, minecraftVersion: '26.3' }))}>{Object.entries(hostedSoftwareNames).map(([value, title]) => <option key={value} value={value}>{title}</option>)}</select></label></div>
-        {form.software === 'custom' && <p className="hosted-help">Custom server: after creating the profile, open its files and add your runnable server.jar. For Forge or NeoForge, complete their server installer in this folder first, and use a runnable JAR (not an installer JAR). Your chosen Minecraft version is for display and Java guidance.</p>}
-        <div className="form-grid"><label className="field-label">Memory (MB)<input type="number" min={1024} max={32768} step={256} value={Number(form.memoryMb)} onChange={event => setForm(p => ({ ...p, memoryMb: Number(event.target.value) }))}/></label><label className="field-label">Max players<input type="number" min={1} max={100} value={Number(form.maxPlayers)} onChange={event => setForm(p => ({ ...p, maxPlayers: Number(event.target.value) }))}/></label></div>
-        <div className="form-grid"><label className="field-label">Local port<input type="number" min={1024} max={65535} value={Number(form.port)} onChange={event => setForm(p => ({ ...p, port: Number(event.target.value) }))}/></label><label className="field-label">View distance<input type="number" min={2} max={32} value={Number(form.viewDistance)} onChange={event => setForm(p => ({ ...p, viewDistance: Number(event.target.value) }))}/></label></div>
-        <label className="field-label">Server description<input maxLength={100} value={String(form.motd)} onChange={event => setForm(p => ({ ...p, motd: event.target.value }))}/></label>
-        <div className="form-grid"><label className="field-label">Difficulty<select value={String(form.difficulty)} onChange={event => setForm(p => ({ ...p, difficulty: event.target.value }))}>{['peaceful','easy','normal','hard'].map(value => <option key={value} value={value}>{value}</option>)}</select></label><label className="field-label">Game mode<select value={String(form.gamemode)} onChange={event => setForm(p => ({ ...p, gamemode: event.target.value }))}>{['survival','creative','adventure','spectator'].map(value => <option key={value} value={value}>{value}</option>)}</select></label></div>
-        <div className="hosted-form-divider">Advanced gameplay</div>
-        <div className="form-grid"><label className="field-label">Simulation distance<input type="number" min={2} max={32} value={Number(form.simulationDistance)} onChange={event => setForm(p => ({ ...p, simulationDistance: Number(event.target.value) }))}/></label><label className="field-label">Spawn protection (blocks)<input type="number" min={0} max={256} value={Number(form.spawnProtection)} onChange={event => setForm(p => ({ ...p, spawnProtection: Number(event.target.value) }))}/></label></div>
-        <div className="hosted-options-grid">
-          {([{ name: 'pvp', label: 'Player combat (PvP)' }, { name: 'whitelist', label: 'Whitelist enabled' }, { name: 'allowFlight', label: 'Allow flight' }, { name: 'hardcore', label: 'Hardcore mode' }] as const).map(item => <label className="hosted-option" key={item.name}><input type="checkbox" checked={Boolean(form[item.name])} onChange={event => setForm(p => ({ ...p, [item.name]: event.target.checked }))}/><span>{item.label}</span></label>)}
-        </div>
-        <div className="hosted-form-divider">Java runtime</div>
-        <label className="field-label">Custom Java executable (optional)<input placeholder="Leave blank for automatic Java setup" value={String(form.javaPath ?? '')} onChange={event => setForm(p => ({ ...p, javaPath: event.target.value }))}/><small>Leave blank to use installed Java or automatically download the correct Eclipse Temurin runtime into MegaClient's own data folder. No administrator permission required.</small></label>
-      </div>
-      <div className="modal-footer"><button className="secondary" onClick={() => setEditor(null)} disabled={busy}>Cancel</button><button className="primary" disabled={busy || !String(form.name).trim() || !String(form.slug).trim()} onClick={save}>{busy ? 'Saving…' : editor === 'new' ? 'Create server' : 'Save changes'}</button></div>
-    </div></div>}
-    {eulaAgreed && current && <div className="modal-backdrop" onPointerDown={() => setEulaAgreed(false)}><div className="modal hosted-modal hosted-confirm" role="dialog" aria-modal="true" aria-label="Minecraft server EULA" onPointerDown={event => event.stopPropagation()}>
-      <div className="modal-header"><div><small>BEFORE YOU START</small><h2>Accept the Minecraft server EULA</h2></div><button onClick={() => setEulaAgreed(false)}><X/></button></div>
-      <p className="modal-description">Hosting Minecraft Java Edition requires accepting Mojang’s End User Licence Agreement. Please review it before continuing.</p>
-      <button type="button" className="hosted-eula-url" onClick={() => void window.mega.hosting.openEula()}>Read the Minecraft EULA</button>
-      <div className="modal-footer"><button className="secondary" onClick={() => setEulaAgreed(false)}>Cancel</button><button className="primary" onClick={() => { const id = current.id; setEulaAgreed(false); void operate(async () => { await window.mega.hosting.acceptEula(id); await window.mega.hosting.start(id) }) }}>I agree & start</button></div>
-    </div></div>}
-    {deleteTarget && <div className="modal-backdrop" onPointerDown={() => setDeleteTarget(null)}><div className="modal hosted-modal hosted-confirm" onPointerDown={event => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="Remove hosted server">
-      <div className="modal-header"><div><small>REMOVE SERVER</small><h2>Remove from MegaClient?</h2></div><button onClick={() => setDeleteTarget(null)}><X/></button></div>
-      <p className="modal-description">By default this removes the server profile but keeps worlds and server files on your PC.</p>
-      <label className="hosted-checkbox"><input type="checkbox" checked={deleteFiles} onChange={event => setDeleteFiles(event.target.checked)}/> Also permanently delete its server folder and worlds</label>
-      <div className="modal-footer"><button className="secondary" onClick={() => setDeleteTarget(null)}>Cancel</button><button className="danger-button" onClick={() => void operate(async () => { await window.mega.hosting.remove(deleteTarget, deleteFiles); setDeleteTarget(null) })}>Remove</button></div>
-    </div></div>}
-    {backupDelete && current && <div className="modal-backdrop" onPointerDown={() => setBackupDelete(null)}><div className="modal hosted-modal hosted-confirm" role="dialog" aria-modal="true" aria-label="Delete world backup" onPointerDown={event => event.stopPropagation()}>
-      <div className="modal-header"><div><small>WORLD BACKUP</small><h2>Delete this backup?</h2></div><button onClick={() => setBackupDelete(null)}><X/></button></div>
-      <p className="modal-description">This permanently deletes the selected backup archive. It does not delete the current world.</p>
-      <div className="modal-footer"><button className="secondary" onClick={() => setBackupDelete(null)}>Keep backup</button><button className="danger-button" onClick={() => void operate(async () => { await window.mega.hosting.deleteBackup(current.id, backupDelete); setBackupDelete(null); await refreshBackups(current.id) }, 'Backup deleted.')}>Delete backup</button></div>
-    </div></div>}
-  </div>
-}
-
 const partnerServers = [
   { id: 'willowsmp', name: 'WillowSMP', address: 'play.willowsmp.co.uk' }
 ] as const
@@ -2187,7 +1952,7 @@ function ServersView({ selected, launching, notify }: { selected?: Instance; lau
           return (
             <article className={`server-card live-server-card ${status?.online ? 'online' : status ? 'offline' : 'loading'}`} key={server.id}>
               <div className="server-art">
-                {status?.icon ? <img src={status.icon} alt={`${server.name} server icon`} /> : <Server size={42} />}
+                {status?.icon ? <img src={status.icon} alt={`${server.name} server icon`} loading="lazy" decoding="async" /> : <Server size={42} />}
               </div>
               <div className="server-copy">
                 <div className="server-title-row"><h2>{server.name}</h2><span className={`server-state ${status?.online ? 'online' : status ? 'offline' : ''}`}><i />{status?.online ? 'Online' : status ? 'Offline' : 'Checking'}</span></div>
