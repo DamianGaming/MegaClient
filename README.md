@@ -1,10 +1,10 @@
-# MegaClient Launcher 1.12.25
+# MegaClient Launcher 1.12.26
 
 MegaClient is a Windows Minecraft Java Edition launcher with Microsoft sign-in, isolated game instances, mod and modpack management, third-party profile imports, server shortcuts, skins and capes, Discord activity and automatic updates.
 
 ## Versions and compatibility
 
-- Launcher: **1.12.25**
+- Launcher: **1.12.26**
 - Protected in-game MegaClient: **0.15.2** (separate protected JARs for both supported Minecraft versions)
 - Minecraft: **26.2 and 26.3**, each with separate protected client resources and verifier
 - Minimum Fabric Loader: **0.19.3 (26.2)** / **0.19.5 (26.3)**
@@ -13,7 +13,11 @@ MegaClient is a Windows Minecraft Java Edition launcher with Microsoft sign-in, 
 
 Other Minecraft instances can use Vanilla, Fabric, Forge or NeoForge. Fabric Loader versions come from Fabric's live metadata with stable releases preferred; existing instance selections are not overwritten.
 
-## This release (1.12.25)
+## This release (1.12.26)
+
+- Updated the bundled MegaClient 0.15.2 builds for Minecraft 26.2 and 26.3.
+
+## 1.12.25
 
 - Removed the local Minecraft server hosting feature, its background service, IPC bridge, navigation and related UI. Existing local server files in the user's data folder are left untouched.
 - Kept the partner Servers page and WillowSMP (`play.willowsmp.co.uk`) working as before.
@@ -44,7 +48,7 @@ npm run typecheck
 npm run build
 ```
 
-After testing the Windows installer and a real authenticated launch, double-click `publish-megaclient-update.cmd` and enter `1.12.25`.
+After testing the Windows installer and a real authenticated launch, double-click `publish-megaclient-update.cmd` and enter `1.12.26`.
 
 ## Security and import safety
 
